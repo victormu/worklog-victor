@@ -26,6 +26,10 @@ pub fn read_config(path: &Path) -> SyncConfig {
 }
 
 pub fn write_config(path: &Path, cfg: &SyncConfig) -> Result<(), String> {
+    // On a fresh install the app data folder does not exist yet.
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     let json = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
     fs::write(path, json).map_err(|e| e.to_string())
 }
@@ -143,6 +147,16 @@ mod tests {
     #[test]
     fn empty_sheet_receives_local_data() {
         assert_eq!(plan(&data(5, true), &data(0, false)), Plan::PushLocal);
+    }
+
+    #[test]
+    fn config_write_creates_missing_folder() {
+        let dir = std::env::temp_dir().join(format!("worklog-test-{}", std::process::id()));
+        let path = dir.join("nested").join("sync.json");
+        let cfg = SyncConfig { url: String::new(), token: "t".into() };
+        write_config(&path, &cfg).unwrap();
+        assert_eq!(read_config(&path).token, "t");
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

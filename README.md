@@ -30,6 +30,22 @@ cargo test --manifest-path src-tauri/Cargo.toml
 Stack: Tauri 2 (Rust) + HTML/CSS/JS sem framework em `ui/`. O vidro usa Mica/Acrylic (Windows 11)
 e NSVisualEffectView (macOS) atrás de painéis com `backdrop-filter`.
 
+## Atualizações automáticas
+
+O app procura atualização ao abrir e a cada 6h (GitHub Releases, `latest.json`) e mostra um botão
+na barra lateral; um clique baixa, confere a assinatura, instala e reinicia. Dados e conexão com a
+planilha são mantidos.
+
+Para publicar uma versão: suba o número em `package.json`, `src-tauri/Cargo.toml` e
+`src-tauri/tauri.conf.json`, faça commit e crie a tag:
+
+```
+git tag v0.3.0 && git push origin v0.3.0
+```
+
+A chave privada de assinatura fica em `~/.tauri/worklog.key` (senha em `worklog.key.password`) e nos
+secrets do repo. **Guarde um backup**: sem ela, os apps instalados não aceitam novas versões.
+
 ## Build para Mac
 
 O instalador macOS precisa ser gerado num Mac ou pelo GitHub Actions

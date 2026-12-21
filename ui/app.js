@@ -642,6 +642,7 @@ document.addEventListener("click", async (ev) => {
     return setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   }
   if (ev.target.closest("#sync-status")) return syncNow();
+  if (ev.target.closest("#update-pill")) return installUpdate();
   const a = ev.target.closest("[data-action]");
   if (!a) return;
   const { action, id } = a.dataset;
@@ -751,6 +752,34 @@ setInterval(() => {
   document.querySelectorAll("[data-clock]").forEach((el) => (el.textContent = txt));
 }, 1000);
 
+/* ---------------- auto-update ---------------- */
+const UPDATE_EVERY_MS = 6 * 60 * 60 * 1000;
+
+async function checkForUpdate() {
+  try {
+    const info = await invoke("check_update");
+    const pill = $("#update-pill");
+    pill.hidden = !info;
+    if (info) pill.innerHTML = `<strong>Atualização ${esc(info.version)}</strong>Clique para instalar e reiniciar`;
+  } catch {
+    // offline or no release yet: try again later, never bother the user
+  }
+}
+
+async function installUpdate() {
+  if (data.timer) return toast("Pare o timer antes de atualizar.", true);
+  const pill = $("#update-pill");
+  pill.disabled = true;
+  pill.innerHTML = "<strong>Baixando…</strong>O app reinicia sozinho";
+  try {
+    await invoke("install_update");
+  } catch (e) {
+    pill.disabled = false;
+    toast(`Falha ao atualizar: ${e}`, true);
+    checkForUpdate();
+  }
+}
+
 /* ---------------- boot ---------------- */
 (async function boot() {
   if (/Mac/.test(navigator.userAgent)) document.body.classList.add("mac");
@@ -763,6 +792,8 @@ setInterval(() => {
     toast(`Erro ao carregar dados: ${e}`, true);
   }
   await go(data.clients.length ? "timer" : "clients");
+  checkForUpdate();
+  setInterval(checkForUpdate, UPDATE_EVERY_MS);
   if (syncCfg.url) {
     await syncNow(true);
     if (view === "clients" && data.clients.length) await go("timer");
