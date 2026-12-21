@@ -37,3 +37,7 @@ O instalador macOS precisa ser gerado num Mac ou pelo GitHub Actions
 ou crie uma tag `v*` para gerar um release rascunho). O app tem só assinatura ad-hoc, sem notarização:
 no primeiro uso o macOS bloqueia; vá em Ajustes do Sistema > Privacidade e Segurança > "Abrir Mesmo Assim",
 ou rode `xattr -cr /Applications/Worklog.app` no Terminal.
+
+![Tema claro](docs/tema-claro.jpg)
+![Tema escuro](docs/tema-escuro.jpg)
+

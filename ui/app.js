@@ -3,7 +3,7 @@ const { invoke } = window.__TAURI__.core;
 
 const LONG_TIMER_HOURS = 10; // a timer running longer than this was probably forgotten
 const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "BRL"];
-const COLORS = ["#0a84ff", "#30d158", "#ff9f0a", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a"];
+const COLORS = ["#8a8f98", "#c08a5b", "#6f8f7a", "#7d7aa8", "#b06b6b", "#5f8ea8", "#b9a35c"]; // muted: the brand is monochrome
 
 let data = { profile: {}, clients: [], entries: [], timer: null };
 let view = "timer";
@@ -143,7 +143,7 @@ async function viewTimer() {
   const longRun = t && elapsed() / 3600 > LONG_TIMER_HOURS;
 
   return `
-  <h1>${t ? "Trabalhando" : "Timer"}</h1>
+  <h1>${t ? "Trabalhando <em>agora</em>" : "Timer"}</h1>
   ${longRun ? `<div class="banner" style="margin-bottom:17px">O timer está ligado há mais de ${LONG_TIMER_HOURS}h. Esqueceu de parar? Ao parar, você poderá ajustar as horas.</div>` : ""}
   <div class="grid two">
     <section class="glass timer-card">
@@ -277,7 +277,7 @@ async function viewInvoice() {
     ${missingProfile ? `<div class="banner" style="margin-bottom:17px">Complete seu Perfil (nome e dados de pagamento) para que apareçam no invoice. <button class="btn small" data-action="nav" data-view="profile">Abrir Perfil</button></div>` : ""}
   </div>
   <article class="paper">
-    <h1>INVOICE</h1>
+    <h1>Invoice <em>${esc(inv.number)}</em></h1>
     <div class="hdr">
       <div>
         <strong>${esc(p.name)}</strong><br>${esc(p.location)}<br>${esc(p.email)}
@@ -487,11 +487,41 @@ function syncCard() {
   </section>`;
 }
 
+/* ---------------- theme ---------------- */
+const THEMES = ["system", "light", "dark"];
+const themePref = () => (THEMES.includes(localStorage.getItem("theme")) ? localStorage.getItem("theme") : "system");
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+function applyTheme() {
+  const pref = themePref();
+  const resolved = pref === "system" ? (darkQuery.matches ? "dark" : "light") : pref;
+  document.documentElement.dataset.theme = resolved;
+  // Also tints the native title bar and Mica/vibrancy to match.
+  window.__TAURI__.window?.getCurrentWindow().setTheme(pref === "system" ? null : pref).catch(() => {});
+}
+function setTheme(pref) {
+  localStorage.setItem("theme", pref);
+  applyTheme();
+  if (view === "profile") render();
+}
+darkQuery.addEventListener("change", applyTheme);
+applyTheme();
+
+function themeCard() {
+  const labels = { system: "Sistema", light: "Claro", dark: "Escuro" };
+  return `<section class="glass card stack" style="max-width:720px;margin-top:17px">
+    <h2 style="margin:0">Aparência</h2>
+    <div class="segmented" role="radiogroup" aria-label="Tema">${THEMES.map(
+      (t) => `<button type="button" role="radio" aria-checked="${themePref() === t}" class="${themePref() === t ? "on" : ""}" data-action="theme" data-theme="${t}">${labels[t]}</button>`,
+    ).join("")}</div>
+  </section>`;
+}
+
 /* ---------------- Profile view ---------------- */
 async function viewProfile() {
   const p = data.profile;
   const f = (k, label, extra = "") => `<label class="field ${extra}">${label}<input name="${k}" value="${esc(p[k])}" /></label>`;
-  return `<h1>Perfil</h1>
+  return `<h1>Seu <em>perfil</em></h1>
   <form id="profile-form" class="glass card stack" style="max-width:720px">
     <p class="muted" style="margin:0">Esses dados aparecem no cabeçalho e no rodapé dos invoices. Ficam neste computador e, se conectada, na sua planilha Google.</p>
     <div class="form-grid">
@@ -503,6 +533,7 @@ async function viewProfile() {
     </div>
     <div class="row"><span class="spacer"></span><button class="btn primary" type="submit">Salvar perfil</button></div>
   </form>
+  ${themeCard()}
   ${syncCard()}`;
 }
 
@@ -606,6 +637,9 @@ document.addEventListener("click", async (ev) => {
   const nav = ev.target.closest(".nav-item");
   if (nav) return go(nav.dataset.view);
   if (ev.target.closest("#sidebar-timer")) return go("timer");
+  if (ev.target.closest("#theme-toggle")) {
+    return setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  }
   if (ev.target.closest("#sync-status")) return syncNow();
   const a = ev.target.closest("[data-action]");
   if (!a) return;
@@ -636,6 +670,7 @@ document.addEventListener("click", async (ev) => {
       return;
     }
     case "close-modal": return closeModal();
+    case "theme": return setTheme(a.dataset.theme);
     case "sync-copy": return copyScript();
     case "sync-connect": return connectSheet();
     case "sync-disconnect":
