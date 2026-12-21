@@ -433,7 +433,8 @@ async function syncNow(quiet = false) {
 }
 
 async function copyScript() {
-  const token = syncCfg.token || $("#sync-token").value;
+  const token = $("#sync-token").value.trim();
+  if (token.length < 16) return toast("Token muito curto (mínimo 16 caracteres).", true);
   try {
     await invoke("set_sync", { url: syncCfg.url, token });
     syncCfg = { ...syncCfg, token };
@@ -452,7 +453,7 @@ async function copyScript() {
 
 async function connectSheet() {
   const url = $("#sync-url").value.trim();
-  const token = syncCfg.token || $("#sync-token").value;
+  const token = $("#sync-token").value.trim();
   try {
     await invoke("set_sync", { url, token });
     syncCfg = { url, token };
@@ -475,7 +476,7 @@ function syncCard() {
       <li>Cole a URL do App da Web abaixo e clique em <strong>Conectar</strong>.</li>
     </ol>
     <div class="form-grid">
-      <label class="field full">Token (fica no script e no app; não compartilhe)<input id="sync-token" value="${esc(token)}" readonly /></label>
+      <label class="field full">Token (fica no script e no app; não compartilhe. No segundo computador, cole aqui o mesmo token)<input id="sync-token" value="${esc(token)}" spellcheck="false" /></label>
       <label class="field full">URL do App da Web<input id="sync-url" value="${esc(syncCfg.url)}" placeholder="https://script.google.com/macros/s/…/exec" /></label>
     </div>
     <div class="row">
