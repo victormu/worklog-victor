@@ -643,6 +643,7 @@ document.addEventListener("click", async (ev) => {
   }
   if (ev.target.closest("#sync-status")) return syncNow();
   if (ev.target.closest("#update-pill")) return installUpdate();
+  if (ev.target.closest("#app-version")) return checkForUpdate(true);
   const a = ev.target.closest("[data-action]");
   if (!a) return;
   const { action, id } = a.dataset;
@@ -755,14 +756,29 @@ setInterval(() => {
 /* ---------------- auto-update ---------------- */
 const UPDATE_EVERY_MS = 6 * 60 * 60 * 1000;
 
-async function checkForUpdate() {
+let appVersion = "";
+
+function setVersionLabel(text) {
+  $("#app-version").textContent = appVersion ? `v${appVersion} · ${text}` : text;
+}
+
+// manual = user clicked the version line: report the result; otherwise stay silent
+async function checkForUpdate(manual = false) {
+  const btn = $("#app-version");
+  btn.disabled = true;
+  setVersionLabel("verificando…");
   try {
     const info = await invoke("check_update");
     const pill = $("#update-pill");
     pill.hidden = !info;
     if (info) pill.innerHTML = `<strong>Atualização ${esc(info.version)}</strong>Clique para instalar e reiniciar`;
-  } catch {
-    // offline or no release yet: try again later, never bother the user
+    setVersionLabel(info ? `nova versão ${info.version}` : "atualizado");
+    if (manual && !info) toast("Você já está na versão mais recente.");
+  } catch (e) {
+    setVersionLabel("verificar atualizações");
+    if (manual) toast(`Não deu para verificar: ${e}`, true);
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -791,9 +807,12 @@ async function installUpdate() {
   } catch (e) {
     toast(`Erro ao carregar dados: ${e}`, true);
   }
+  window.__TAURI__.app.getVersion().catch(() => "").then((v) => {
+    appVersion = v;
+    checkForUpdate();
+  });
+  setInterval(() => checkForUpdate(), UPDATE_EVERY_MS);
   await go(data.clients.length ? "timer" : "clients");
-  checkForUpdate();
-  setInterval(checkForUpdate, UPDATE_EVERY_MS);
   if (syncCfg.url) {
     await syncNow(true);
     if (view === "clients" && data.clients.length) await go("timer");
