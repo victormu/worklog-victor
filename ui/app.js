@@ -341,7 +341,7 @@ function thisMonday() {
 function clientForm(c) {
   const f = (k, label, type = "text", extra = "") =>
     `<label class="field ${extra}">${label}<input name="${k}" type="${type}" value="${esc(c[k])}" ${type === "number" ? 'step="any" min="0"' : ""} /></label>`;
-  return `<form id="client-form" class="stack">
+  return `<form id="client-form" autocomplete="off" class="stack">
     <h2>${c.id ? "Editar empresa" : "Nova empresa"}</h2>
     <div class="form-grid">
       ${f("name", "Nome da empresa *", "text", "full")}
@@ -523,7 +523,7 @@ async function viewProfile() {
   const p = data.profile;
   const f = (k, label, extra = "") => `<label class="field ${extra}">${label}<input name="${k}" value="${esc(p[k])}" /></label>`;
   return `<h1>Perfil</h1>
-  <form id="profile-form" class="glass card stack" style="max-width:720px">
+  <form id="profile-form" autocomplete="off" class="glass card stack" style="max-width:720px">
     <p class="muted" style="margin:0">Esses dados aparecem no cabeçalho e no rodapé dos invoices. Ficam neste computador e, se conectada, na sua planilha Google.</p>
     <div class="form-grid">
       ${f("name", "Seu nome", "full")}
@@ -540,7 +540,7 @@ async function viewProfile() {
 
 /* ---------------- entry modal ---------------- */
 function openEntryModal(entry, { isNew, warn, onSaved } = {}) {
-  const html = `<form id="entry-form" class="stack">
+  const html = `<form id="entry-form" autocomplete="off" class="stack">
     <h2>${isNew ? "Lançar horas" : "Editar registro"}</h2>
     ${warn ? `<div class="banner">${esc(warn)}</div>` : ""}
     <div class="form-grid">
