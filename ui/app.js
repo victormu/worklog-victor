@@ -143,7 +143,7 @@ async function viewTimer() {
   const longRun = t && elapsed() / 3600 > LONG_TIMER_HOURS;
 
   return `
-  <h1>${t ? "Trabalhando <em>agora</em>" : "Timer"}</h1>
+  <h1>${t ? "Trabalhando" : "Timer"}</h1>
   ${longRun ? `<div class="banner" style="margin-bottom:17px">O timer está ligado há mais de ${LONG_TIMER_HOURS}h. Esqueceu de parar? Ao parar, você poderá ajustar as horas.</div>` : ""}
   <div class="grid two">
     <section class="glass timer-card">
@@ -169,7 +169,7 @@ async function viewTimer() {
     <div class="stack">
       <section class="glass card tight">
         <h3>Esta semana · ${esc(c.name)}</h3>
-        <div class="stat-value">${fmtH(week.hours_worked)}h <span class="muted" style="font-size:16px;font-weight:400">/ ${fmtH(c.weekly_min)}h mín.</span></div>
+        <div class="stat-value">${fmtH(week.hours_worked)}h <span class="muted">/ ${fmtH(c.weekly_min)}h mín.</span></div>
         <div class="meter"><span style="transform:scaleX(${pct})"></span></div>
         <div class="stat-sub">${week.hours_worked < c.weekly_min ? `Faltam ${fmtH(c.weekly_min - week.hours_worked)}h para o mínimo (cobrado mesmo assim)` : "Mínimo semanal atingido"}</div>
       </section>
@@ -277,7 +277,7 @@ async function viewInvoice() {
     ${missingProfile ? `<div class="banner" style="margin-bottom:17px">Complete seu Perfil (nome e dados de pagamento) para que apareçam no invoice. <button class="btn small" data-action="nav" data-view="profile">Abrir Perfil</button></div>` : ""}
   </div>
   <article class="paper">
-    <h1>Invoice <em>${esc(inv.number)}</em></h1>
+    <h1>Invoice <span class="quiet">${esc(inv.number)}</span></h1>
     <div class="hdr">
       <div>
         <strong>${esc(p.name)}</strong><br>${esc(p.location)}<br>${esc(p.email)}
@@ -521,7 +521,7 @@ function themeCard() {
 async function viewProfile() {
   const p = data.profile;
   const f = (k, label, extra = "") => `<label class="field ${extra}">${label}<input name="${k}" value="${esc(p[k])}" /></label>`;
-  return `<h1>Seu <em>perfil</em></h1>
+  return `<h1>Perfil</h1>
   <form id="profile-form" class="glass card stack" style="max-width:720px">
     <p class="muted" style="margin:0">Esses dados aparecem no cabeçalho e no rodapé dos invoices. Ficam neste computador e, se conectada, na sua planilha Google.</p>
     <div class="form-grid">
