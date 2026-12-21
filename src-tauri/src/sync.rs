@@ -69,8 +69,14 @@ async fn call(cfg: &SyncConfig, action: &str, data: Option<&Data>) -> Result<Opt
         .map_err(|e| format!("Sem conexão com a planilha: {e}"))?;
     let text = res.text().await.map_err(|e| e.to_string())?;
     let parsed: Response = serde_json::from_str(&text).map_err(|_| {
-        "Resposta inválida. Confira a URL e se o Web App foi implantado com acesso \"Qualquer pessoa\"."
-            .to_string()
+        if text.contains("doPost") {
+            "Essa implantação não tem o script. Salve o código e use a URL da implantação mais recente \
+             (Implantar > Gerenciar implantações)."
+                .to_string()
+        } else {
+            "Resposta inválida. Confira a URL e se o Web App foi implantado com acesso \"Qualquer pessoa\"."
+                .to_string()
+        }
     })?;
     if !parsed.ok {
         return Err(match parsed.error.as_str() {
