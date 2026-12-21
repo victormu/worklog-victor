@@ -41,7 +41,12 @@ Para publicar uma versão: suba o número em `package.json`, `src-tauri/Cargo.to
 
 ```
 git tag v0.3.0 && git push origin v0.3.0
+gh release create v0.3.0 --title "Worklog v0.3.0" --notes "..." --verify-tag
 ```
+
+O `gh release create` logo após a tag é necessário: nesta conta o token do Actions consegue enviar
+arquivos para uma release, mas o GitHub recusa que ele crie a release ("Resource not accessible by
+integration"). O build leva ~10 min até a etapa de envio, então dá tempo.
 
 A chave privada de assinatura fica em `~/.tauri/worklog.key` (senha em `worklog.key.password`) e nos
 secrets do repo. **Guarde um backup**: sem ela, os apps instalados não aceitam novas versões.
