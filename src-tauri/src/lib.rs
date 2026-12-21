@@ -1,16 +1,35 @@
 mod invoice;
 mod store;
+mod sync;
 
 use chrono::NaiveDate;
+use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use store::Data;
-use tauri::{Manager, State, WebviewWindow};
+use sync::SyncConfig;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 struct AppState {
     path: PathBuf,
     data: Mutex<Data>,
     vibrancy: bool,
+    sync_path: PathBuf,
+    sync: Mutex<SyncConfig>,
+}
+
+#[derive(Serialize, Clone)]
+struct SyncStatus {
+    ok: bool,
+    message: String,
+}
+
+fn emit_status(app: &AppHandle, ok: bool, message: impl Into<String>) {
+    let _ = app.emit("sync-status", SyncStatus { ok, message: message.into() });
+}
+
+fn sync_config(state: &AppState) -> Result<SyncConfig, String> {
+    state.sync.lock().map(|c| c.clone()).map_err(|_| "state lock poisoned".to_string())
 }
 
 fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Data>, String> {
@@ -22,11 +41,69 @@ fn load(state: State<AppState>) -> Result<Data, String> {
     Ok(lock(&state)?.clone())
 }
 
+/// Saves locally, then pushes to the sheet in the background when sync is set up.
 #[tauri::command]
-fn save(state: State<AppState>, data: Data) -> Result<(), String> {
+fn save(app: AppHandle, state: State<AppState>, data: Data) -> Result<i64, String> {
+    let data = Data { updated_at: chrono::Utc::now().timestamp_millis(), ..data };
     store::write(&state.path, &data)?;
-    *lock(&state)? = data;
+    *lock(&state)? = data.clone();
+    let cfg = sync_config(&state)?;
+    let updated_at = data.updated_at;
+    if cfg.is_set() {
+        tauri::async_runtime::spawn(async move {
+            match sync::push(&cfg, &data).await {
+                Ok(()) => emit_status(&app, true, "Sincronizado"),
+                Err(e) => emit_status(&app, false, e),
+            }
+        });
+    }
+    Ok(updated_at)
+}
+
+#[tauri::command]
+fn get_sync(state: State<AppState>) -> Result<SyncConfig, String> {
+    sync_config(&state)
+}
+
+#[tauri::command]
+fn set_sync(state: State<AppState>, url: String, token: String) -> Result<(), String> {
+    let cfg = SyncConfig { url: url.trim().to_string(), token: token.trim().to_string() };
+    if !cfg.url.is_empty() {
+        sync::validate(&cfg)?;
+    }
+    sync::write_config(&state.sync_path, &cfg)?;
+    *state.sync.lock().map_err(|_| "state lock poisoned")? = cfg;
     Ok(())
+}
+
+/// Pulls the sheet and keeps whichever copy is newer. Returns the data the app should show.
+#[tauri::command]
+async fn sync_now(app: AppHandle, state: State<'_, AppState>) -> Result<Data, String> {
+    let cfg = sync_config(&state)?;
+    if !cfg.is_set() {
+        return Err("Sincronização não configurada.".into());
+    }
+    let local = lock(&state)?.clone();
+    let result = async {
+        let remote = sync::pull(&cfg).await?;
+        match sync::plan(&local, &remote) {
+            sync::Plan::TakeRemote => {
+                store::write(&state.path, &remote)?;
+                *lock(&state)? = remote.clone();
+                // Writes back ids given to hand-typed rows so they stay stable.
+                sync::push(&cfg, &remote).await?;
+                Ok(remote)
+            }
+            sync::Plan::PushLocal => sync::push(&cfg, &local).await.map(|_| local),
+            sync::Plan::Nothing => Ok(local),
+        }
+    }
+    .await;
+    match &result {
+        Ok(_) => emit_status(&app, true, "Sincronizado"),
+        Err(e) => emit_status(&app, false, e.clone()),
+    }
+    result
 }
 
 #[tauri::command]
@@ -116,7 +193,9 @@ pub fn run() {
             let data = store::read(&path);
             let window = app.get_webview_window("main").ok_or("main window missing")?;
             let vibrancy = apply_glass(&window);
-            app.manage(AppState { path, data: Mutex::new(data), vibrancy });
+            let sync_path = dir.join("sync.json");
+            let sync = Mutex::new(sync::read_config(&sync_path));
+            app.manage(AppState { path, data: Mutex::new(data), vibrancy, sync_path, sync });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -126,7 +205,10 @@ pub fn run() {
             build_invoice,
             export_csv,
             print_page,
-            vibrancy_ok
+            vibrancy_ok,
+            get_sync,
+            set_sync,
+            sync_now
         ])
         .run(tauri::generate_context!())
         .expect("error while running worklog");

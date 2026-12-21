@@ -172,6 +172,13 @@ input, textarea, select { user-select: text; }
 }
 .sidebar-timer strong { display: block; font: 600 20px/1.1 var(--font-display); font-variant-numeric: tabular-nums; margin-top: 2px; }
 
+.sync-status {
+  all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  margin-top: var(--s-xs); padding: 6px 10px; border-radius: var(--r-md); font-size: 11px; color: var(--text-2);
+}
+.sidebar-timer[hidden] + .sync-status { margin-top: auto; }
+.sync-status:hover { background: rgba(127, 127, 127, 0.12); }
+.sync-status .dot { width: 7px; height: 7px; }
 .view { overflow-y: auto; padding: 0 4px var(--s-lg); outline: none; }
 .view::-webkit-scrollbar { width: 8px; }
 .view::-webkit-scrollbar-thumb { background: rgba(127,127,127,.3); border-radius: 8px; }

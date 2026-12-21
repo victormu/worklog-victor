@@ -65,8 +65,8 @@ function toast(msg, isError = false) {
 
 async function persist(next) {
   try {
-    await invoke("save", { data: next });
-    data = next;
+    const updated_at = await invoke("save", { data: next });
+    data = { ...next, updated_at };
     return true;
   } catch (e) {
     toast(`Não foi possível salvar: ${e}`, true);
@@ -411,13 +411,89 @@ async function saveClient(orig, form) {
   }
 }
 
+/* ---------------- Google Sheets sync ---------------- */
+let syncCfg = { url: "", token: "" };
+
+function setSyncStatus(ok, message) {
+  const el = $("#sync-status");
+  el.hidden = !syncCfg.url;
+  el.innerHTML = `<span class="dot" style="background:${ok ? "var(--ok)" : ok === null ? "var(--warn)" : "var(--danger)"}"></span>${esc(message)}`;
+}
+
+async function syncNow(quiet = false) {
+  if (!syncCfg.url) return;
+  setSyncStatus(null, "Sincronizando…");
+  try {
+    data = await invoke("sync_now");
+    await render();
+    if (!quiet) toast("Planilha sincronizada");
+  } catch (e) {
+    toast(`Sincronização falhou: ${e}`, true);
+  }
+}
+
+async function copyScript() {
+  const token = syncCfg.token || $("#sync-token").value;
+  try {
+    await invoke("set_sync", { url: syncCfg.url, token });
+    syncCfg = { ...syncCfg, token };
+    const src = (await (await fetch("apps-script.gs")).text()).replace("__TOKEN__", token);
+    try {
+      await navigator.clipboard.writeText(src);
+      toast("Script copiado. Cole no Apps Script da planilha.");
+    } catch {
+      openModal(`<form class="stack"><h2>Script</h2><textarea rows="14" readonly>${esc(src)}</textarea>
+        <div class="row"><span class="spacer"></span><button type="button" class="btn" data-action="close-modal">Fechar</button></div></form>`);
+    }
+  } catch (e) {
+    toast(String(e), true);
+  }
+}
+
+async function connectSheet() {
+  const url = $("#sync-url").value.trim();
+  const token = syncCfg.token || $("#sync-token").value;
+  try {
+    await invoke("set_sync", { url, token });
+    syncCfg = { url, token };
+    await syncNow();
+  } catch (e) {
+    toast(String(e), true);
+  }
+}
+
+function syncCard() {
+  const token = syncCfg.token || crypto.randomUUID().replaceAll("-", "");
+  return `<section class="glass card stack" style="max-width:720px;margin-top:17px">
+    <div class="row between"><h2 style="margin:0">Google Sheets</h2>
+      ${syncCfg.url ? '<span class="row muted"><span class="dot" style="background:var(--ok)"></span>Conectado</span>' : ""}</div>
+    <p class="muted" style="margin:0">Guarda tudo numa planilha sua no Google Drive (abas Hours, Clients, Profile e Meta). Você pode editar a planilha à mão; o app pega a versão mais recente ao abrir ou ao clicar em sincronizar.</p>
+    <ol class="muted" style="margin:0;padding-left:18px;line-height:1.7">
+      <li>Clique em <strong>Copiar script</strong>.</li>
+      <li>Na planilha: Extensões &gt; Apps Script. Apague o conteúdo, cole e salve.</li>
+      <li>Implantar &gt; Nova implantação &gt; tipo <strong>App da Web</strong>. Executar como: <strong>Eu</strong>. Quem pode acessar: <strong>Qualquer pessoa</strong>. Autorize.</li>
+      <li>Cole a URL do App da Web abaixo e clique em <strong>Conectar</strong>.</li>
+    </ol>
+    <div class="form-grid">
+      <label class="field full">Token (fica no script e no app; não compartilhe)<input id="sync-token" value="${esc(token)}" readonly /></label>
+      <label class="field full">URL do App da Web<input id="sync-url" value="${esc(syncCfg.url)}" placeholder="https://script.google.com/macros/s/…/exec" /></label>
+    </div>
+    <div class="row">
+      ${syncCfg.url ? '<button type="button" class="btn ghost danger-text" data-action="sync-disconnect">Desconectar</button>' : ""}
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-action="sync-copy">Copiar script</button>
+      <button type="button" class="btn primary" data-action="sync-connect">${syncCfg.url ? "Salvar e sincronizar" : "Conectar"}</button>
+    </div>
+  </section>`;
+}
+
 /* ---------------- Profile view ---------------- */
 async function viewProfile() {
   const p = data.profile;
   const f = (k, label, extra = "") => `<label class="field ${extra}">${label}<input name="${k}" value="${esc(p[k])}" /></label>`;
   return `<h1>Perfil</h1>
   <form id="profile-form" class="glass card stack" style="max-width:720px">
-    <p class="muted" style="margin:0">Esses dados aparecem no cabeçalho e no rodapé dos invoices. Ficam só neste computador.</p>
+    <p class="muted" style="margin:0">Esses dados aparecem no cabeçalho e no rodapé dos invoices. Ficam neste computador e, se conectada, na sua planilha Google.</p>
     <div class="form-grid">
       ${f("name", "Seu nome", "full")}
       ${f("location", "Localização")}
@@ -426,7 +502,8 @@ async function viewProfile() {
       <label class="field full">Dados de pagamento<textarea name="payment_details" rows="3">${esc(p.payment_details)}</textarea></label>
     </div>
     <div class="row"><span class="spacer"></span><button class="btn primary" type="submit">Salvar perfil</button></div>
-  </form>`;
+  </form>
+  ${syncCard()}`;
 }
 
 /* ---------------- entry modal ---------------- */
@@ -529,6 +606,7 @@ document.addEventListener("click", async (ev) => {
   const nav = ev.target.closest(".nav-item");
   if (nav) return go(nav.dataset.view);
   if (ev.target.closest("#sidebar-timer")) return go("timer");
+  if (ev.target.closest("#sync-status")) return syncNow();
   const a = ev.target.closest("[data-action]");
   if (!a) return;
   const { action, id } = a.dataset;
@@ -558,6 +636,18 @@ document.addEventListener("click", async (ev) => {
       return;
     }
     case "close-modal": return closeModal();
+    case "sync-copy": return copyScript();
+    case "sync-connect": return connectSheet();
+    case "sync-disconnect":
+      try {
+        await invoke("set_sync", { url: "", token: syncCfg.token });
+        syncCfg = { ...syncCfg, url: "" };
+        $("#sync-status").hidden = true;
+        render();
+      } catch (e) {
+        toast(String(e), true);
+      }
+      return;
     case "new-client": return openClientModal(null);
     case "edit-client": return openClientModal(id);
     case "archive-client": {
@@ -631,8 +721,14 @@ setInterval(() => {
   try {
     if (!(await invoke("vibrancy_ok"))) document.body.classList.add("no-vibrancy");
     data = await invoke("load");
+    syncCfg = await invoke("get_sync");
+    window.__TAURI__.event.listen("sync-status", (ev) => setSyncStatus(ev.payload.ok, ev.payload.message));
   } catch (e) {
     toast(`Erro ao carregar dados: ${e}`, true);
   }
   await go(data.clients.length ? "timer" : "clients");
+  if (syncCfg.url) {
+    await syncNow(true);
+    if (view === "clients" && data.clients.length) await go("timer");
+  }
 })();

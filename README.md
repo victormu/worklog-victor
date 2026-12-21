@@ -9,7 +9,12 @@ no mesmo formato da planilha "Hours & Invoices".
 - **Empresas:** taxa/hora, moeda, mínimo semanal, ciclo semanal ou quinzenal, prefixo e número do invoice.
 - **Invoice:** cobra `max(horas trabalhadas, mínimo)` por semana; Imprimir/PDF e exportar CSV.
 
-Dados ficam só no computador, em `worklog.json` na pasta de dados do app
+**Google Sheets (opcional):** em Perfil > Google Sheets o app gera um Apps Script ([ui/apps-script.gs](ui/apps-script.gs))
+para colar na sua planilha e implantar como App da Web. A planilha vira o banco (abas Hours, Clients, Profile, Meta);
+dá pra editar à mão. Regra de conflito: vence a cópia mais recente inteira (app ou planilha), checada ao abrir o app
+e ao clicar no status de sincronização. Cada salvamento no app envia para a planilha.
+
+Dados locais ficam em `worklog.json` na pasta de dados do app
 (Windows: `%APPDATA%\studio.victorferreira.worklog`, macOS: `~/Library/Application Support/studio.victorferreira.worklog`).
 Um `.bak` da versão anterior é mantido a cada gravação.
 

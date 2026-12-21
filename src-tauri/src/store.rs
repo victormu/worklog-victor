@@ -83,6 +83,8 @@ pub struct Data {
     pub clients: Vec<Client>,
     pub entries: Vec<Entry>,
     pub timer: Option<Timer>,
+    /// Epoch ms of the last local save; decides which side wins a sync.
+    pub updated_at: i64,
 }
 
 /// Loads data. A corrupt file is moved aside (never overwritten) and an empty store is returned.
