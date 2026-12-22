@@ -1,5 +1,7 @@
 "use strict";
 const { invoke } = window.__TAURI__.core;
+// Liquid Glass layer (glass/islands.tsx). Undefined if it failed to load: plain controls take over.
+const glass = window.WLGlass;
 
 const LONG_TIMER_HOURS = 10; // a timer running longer than this was probably forgotten
 const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "BRL"];
@@ -55,6 +57,7 @@ const clientById = (id) => data.clients.find((c) => c.id === id);
 const elapsed = () => (data.timer ? (Date.now() - data.timer.started_at) / 1000 : 0);
 
 function toast(msg, isError = false) {
+  if (glass) return glass.toast(msg, isError);
   const t = $("#toast");
   t.textContent = msg;
   t.classList.toggle("error", isError);
@@ -92,22 +95,31 @@ function ensureSelected() {
 async function go(next) {
   view = next;
   Object.keys(periodSel).forEach((k) => delete periodSel[k]); // each view opens on its default period
-  document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll(".nav-item:not(.glass-nav)").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  glass?.refresh($("#nav"));
   await render();
 }
 
+let shownView = null;
 async function render() {
   ensureSelected();
   const el = $("#view");
+  const target = view;
   try {
     const html = await { timer: viewTimer, hours: viewHours, invoice: viewInvoice, clients: viewClients, profile: viewProfile }[view]();
-    el.innerHTML = html;
+    if (target !== view) return; // the user moved on while this view was loading
+    if (glass && shownView === view) glass.update(el, html);
+    else if (glass) glass.replace(el, html);
+    else el.innerHTML = html;
   } catch (e) {
     el.innerHTML = `<div class="card glass empty">Algo deu errado: ${esc(e)}</div>`;
   }
-  el.classList.remove("view-enter");
-  void el.offsetWidth;
-  el.classList.add("view-enter");
+  if (shownView !== view) {
+    el.classList.remove("view-enter");
+    void el.offsetWidth;
+    el.classList.add("view-enter");
+    shownView = view;
+  }
   renderSidebarTimer();
 }
 
@@ -115,7 +127,7 @@ function noClients() {
   return `<h1>Bem-vindo</h1>
   <div class="card glass empty stack" style="align-items:center">
     <p>Cadastre a primeira empresa para começar a registrar horas.</p>
-    <button class="btn primary" data-action="new-client">Adicionar empresa</button>
+    <span data-island="button"><button class="btn primary" data-action="new-client">Adicionar empresa</button></span>
   </div>`;
 }
 
@@ -151,7 +163,7 @@ async function viewTimer() {
         t
           ? `<div class="row between"><div class="row"><span class="dot" style="background:${esc(timerClient?.color)}"></span><strong>${esc(timerClient?.name ?? "Empresa removida")}</strong></div>
              <span class="muted">desde ${new Date(t.started_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span></div>`
-          : `<label class="field">Empresa<select id="t-client">${clientOptions(c.id)}</select></label>`
+          : `<div class="field" data-key="t-client-field" data-island="select" data-label="Empresa"><select id="t-client" aria-label="Empresa">${clientOptions(c.id)}</select></div>`
       }
       <div class="clock ${t ? "running" : ""}" data-clock>${fmtClock(elapsed())}</div>
       <div class="timer-meta muted">${t ? '<span class="pulse"></span>Gravando' : "Pronto para começar"}</div>
@@ -159,7 +171,11 @@ async function viewTimer() {
         <input id="t-notes" placeholder="Ex.: Editing 5 new clips" value="${esc(t?.notes ?? "")}" maxlength="300" />
       </label>
       <div class="row" style="justify-content:center">
-        ${t ? `<button class="btn stop big" data-action="stop">Parar</button>` : `<button class="btn go big" data-action="start">Iniciar</button>`}
+        ${
+          t
+            ? `<span data-key="stop" data-island="slide" data-label="Deslize para parar" data-pending="Salvando" data-success="Registrado" data-error="Ainda rodando"><button class="btn stop big" data-action="stop">Parar</button></span>`
+            : `<span data-key="start" data-island="button"><button class="btn go big" data-action="start">Iniciar</button></span>`
+        }
       </div>
       <div class="row" style="justify-content:center">
         <button class="btn ghost" data-action="add-entry">+ Adicionar horas manualmente</button>
@@ -220,7 +236,7 @@ function entryList(entries, groupByDay = true) {
 
 /* ---------------- Hours view ---------------- */
 function periodNav(inv) {
-  return `<div class="row">
+  return `<div class="row" data-key="period-nav" data-island="group" data-label="Período">
     <button class="btn icon-btn" data-action="period" data-delta="-1" ${inv.period <= 1 ? "disabled" : ""} aria-label="Período anterior">‹</button>
     <span class="num" style="min-width:190px;text-align:center">${shortRange(inv.start, inv.end)}</span>
     <button class="btn icon-btn" data-action="period" data-delta="1" aria-label="Próximo período">›</button>
@@ -242,10 +258,10 @@ async function viewHours() {
   return `
   <h1>Horas</h1>
   <div class="row wrap no-print" style="margin-bottom:17px">
-    <select id="sel-client" style="width:220px">${clientOptions(c.id)}</select>
+    <div style="width:220px" data-key="sel-client-field" data-island="select" data-label="Empresa" data-hide-label><select id="sel-client" aria-label="Empresa">${clientOptions(c.id)}</select></div>
     ${periodNav(inv)}
     <span class="spacer"></span>
-    <button class="btn primary" data-action="add-entry" data-client="${esc(c.id)}">+ Lançar horas</button>
+    <span data-island="button"><button class="btn primary" data-action="add-entry" data-client="${esc(c.id)}">+ Lançar horas</button></span>
   </div>
   <div class="grid three" style="margin-bottom:17px">
     ${weeks}
@@ -268,11 +284,11 @@ async function viewInvoice() {
   <div class="no-print">
     <h1>Invoice</h1>
     <div class="row wrap" style="margin-bottom:17px">
-      <select id="sel-client" style="width:220px">${clientOptions(c.id)}</select>
+      <div style="width:220px" data-key="sel-client-field" data-island="select" data-label="Empresa" data-hide-label><select id="sel-client" aria-label="Empresa">${clientOptions(c.id)}</select></div>
       ${periodNav(inv)}
       <span class="spacer"></span>
-      <button class="btn" data-action="csv">Exportar CSV</button>
-      <button class="btn primary" data-action="print">Imprimir / PDF</button>
+      <span data-island="button"><button class="btn" data-action="csv">Exportar CSV</button></span>
+      <span data-island="button"><button class="btn primary" data-action="print">Imprimir / PDF</button></span>
     </div>
     ${missingProfile ? `<div class="banner" style="margin-bottom:17px">Complete seu Perfil (nome e dados de pagamento) para que apareçam no invoice. <button class="btn small" data-action="nav" data-view="profile">Abrir Perfil</button></div>` : ""}
   </div>
@@ -328,7 +344,7 @@ async function viewClients() {
     })
     .join("");
   return `
-  <div class="row between"><h1>Empresas</h1><button class="btn primary" data-action="new-client">+ Nova empresa</button></div>
+  <div class="row between"><h1>Empresas</h1><span data-island="button"><button class="btn primary" data-action="new-client">+ Nova empresa</button></span></div>
   <div class="stack">${cards || `<div class="glass card empty">Nenhuma empresa ainda.</div>`}</div>`;
 }
 
@@ -420,15 +436,18 @@ function setSyncStatus(ok, message) {
   el.innerHTML = `<span class="dot" style="background:${ok ? "var(--ok)" : ok === null ? "var(--warn)" : "var(--danger)"}"></span>${esc(message)}`;
 }
 
+/** Resolves to whether the sheet and the app are in step. */
 async function syncNow(quiet = false) {
-  if (!syncCfg.url) return;
+  if (!syncCfg.url) return false;
   setSyncStatus(null, "Sincronizando…");
   try {
     data = await invoke("sync_now");
     await render();
     if (!quiet) toast("Planilha sincronizada");
+    return true;
   } catch (e) {
     toast(`Sincronização falhou: ${e}`, true);
+    return false;
   }
 }
 
@@ -457,9 +476,14 @@ async function connectSheet() {
   try {
     await invoke("set_sync", { url, token });
     syncCfg = { url, token };
-    await syncNow();
+    if (!url) {
+      toast("Sem URL, a planilha fica desconectada. Cole a URL do App da Web para conectar.", true);
+      return false;
+    }
+    return await syncNow(Boolean(glass)); // the glass button shows its own success
   } catch (e) {
     toast(String(e), true);
+    return false;
   }
 }
 
@@ -482,8 +506,8 @@ function syncCard() {
     <div class="row">
       ${syncCfg.url ? '<button type="button" class="btn ghost danger-text" data-action="sync-disconnect">Desconectar</button>' : ""}
       <span class="spacer"></span>
-      <button type="button" class="btn" data-action="sync-copy">Copiar script</button>
-      <button type="button" class="btn primary" data-action="sync-connect">${syncCfg.url ? "Salvar e sincronizar" : "Conectar"}</button>
+      <span data-island="button"><button type="button" class="btn" data-action="sync-copy">Copiar script</button></span>
+      <span data-key="sync-connect" data-island="action" data-pending="Sincronizando" data-success="Sincronizado" data-error="Tentar de novo"><button type="button" class="btn primary" data-action="sync-connect">${syncCfg.url ? "Salvar e sincronizar" : "Conectar"}</button></span>
     </div>
   </section>`;
 }
@@ -503,19 +527,25 @@ function applyTheme() {
 function setTheme(pref) {
   localStorage.setItem("theme", pref);
   applyTheme();
-  if (view === "profile") render();
+  // Only this card: a full render would wipe profile fields not saved yet.
+  const card = $("#theme-card");
+  if (!card) return;
+  if (glass) glass.update(card, themeOptions());
+  else card.innerHTML = themeOptions();
 }
 darkQuery.addEventListener("change", applyTheme);
 applyTheme();
 
 function themeCard() {
+  return `<section id="theme-card" class="glass card stack" style="max-width:720px;margin-top:17px">${themeOptions()}</section>`;
+}
+
+function themeOptions() {
   const labels = { system: "Sistema", light: "Claro", dark: "Escuro" };
-  return `<section class="glass card stack" style="max-width:720px;margin-top:17px">
-    <h2 style="margin:0">Aparência</h2>
-    <div class="segmented" role="radiogroup" aria-label="Tema">${THEMES.map(
-      (t) => `<button type="button" role="radio" aria-checked="${themePref() === t}" class="${themePref() === t ? "on" : ""}" data-action="theme" data-theme="${t}">${labels[t]}</button>`,
-    ).join("")}</div>
-  </section>`;
+  return `<h2 style="margin:0">Aparência</h2>
+    <div class="segmented" data-key="theme" data-island="tabs" data-label="Tema">${THEMES.map(
+      (t) => `<button type="button" role="radio" aria-checked="${themePref() === t}" class="${themePref() === t ? "on" : ""}" data-action="theme" data-value="${t}">${labels[t]}</button>`,
+    ).join("")}</div>`;
 }
 
 /* ---------------- Profile view ---------------- */
@@ -532,7 +562,7 @@ async function viewProfile() {
       ${f("payment_method", "Forma de pagamento (ex.: Wise)", "full")}
       <label class="field full">Dados de pagamento<textarea name="payment_details" rows="3">${esc(p.payment_details)}</textarea></label>
     </div>
-    <div class="row"><span class="spacer"></span><button class="btn primary" type="submit">Salvar perfil</button></div>
+    <div class="row"><span class="spacer"></span><span data-island="button"><button class="btn primary" type="submit">Salvar perfil</button></span></div>
   </form>
   ${themeCard()}
   ${syncCard()}`;
@@ -580,6 +610,11 @@ function openEntryModal(entry, { isNew, warn, onSaved } = {}) {
 /* ---------------- modal plumbing ---------------- */
 let modalSubmit = null;
 function openModal(html, onSubmit) {
+  if (glass) {
+    glass.openModal(html);
+    modalSubmit = onSubmit;
+    return;
+  }
   const m = $("#modal");
   m.innerHTML = html;
   modalSubmit = onSubmit;
@@ -587,6 +622,11 @@ function openModal(html, onSubmit) {
   $("[autofocus]", m)?.focus();
 }
 function closeModal() {
+  if (glass) {
+    glass.closeModal();
+    modalSubmit = null;
+    return;
+  }
   const m = $("#modal");
   if (m.open) m.close();
   modalSubmit = null;
@@ -601,28 +641,35 @@ async function startTimer() {
   if (await persist({ ...data, timer: { client_id: clientId, started_at: Date.now(), notes } })) render();
 }
 
+const STOPPED_PAUSE_MS = 1100; // lets the slide show its check before the start button returns
+
+/** Resolves to whether the timer stopped (false: still running, waiting for the user or not saved). */
 async function stopTimer() {
+  const stopped = () => (glass ? setTimeout(render, STOPPED_PAUSE_MS) : render());
   const t = data.timer;
-  if (!t) return;
+  if (!t) return true;
   const notes = $("#t-notes")?.value.trim() ?? t.notes;
   const secs = Math.round(elapsed());
   // shortcut: a session that crosses midnight is booked on the start day; split manually if needed.
   const entry = { id: uid(), client_id: t.client_id, date: dateStr(new Date(t.started_at)), seconds: secs, notes };
   const clearTimer = (d) => ({ ...d, timer: null });
   if (secs / 3600 > LONG_TIMER_HOURS || secs > 24 * 3600) {
-    return openEntryModal(
+    openEntryModal(
       { ...entry, seconds: Math.min(secs, 24 * 3600) },
       { isNew: true, warn: `O timer ficou ligado ${fmtHM(secs)}. Esqueceu de parar? Ajuste as horas antes de salvar.`, onSaved: clearTimer },
     );
+    return false;
   }
   if (secs < 60) {
-    if (await persist(clearTimer(data))) toast("Menos de 1 minuto: nada foi registrado.");
-    return render();
+    if (!(await persist(clearTimer(data)))) return false;
+    toast("Menos de 1 minuto: nada foi registrado.");
+    stopped();
+    return true;
   }
-  if (await persist({ ...clearTimer(data), entries: [...data.entries, entry] })) {
-    toast(`${fmtHM(secs)} registradas`);
-    render();
-  }
+  if (!(await persist({ ...clearTimer(data), entries: [...data.entries, entry] }))) return false;
+  toast(`${fmtHM(secs)} registradas`);
+  stopped();
+  return true;
 }
 
 function renderSidebarTimer() {
@@ -673,7 +720,7 @@ document.addEventListener("click", async (ev) => {
       return;
     }
     case "close-modal": return closeModal();
-    case "theme": return setTheme(a.dataset.theme);
+    case "theme": return setTheme(a.dataset.value);
     case "sync-copy": return copyScript();
     case "sync-connect": return connectSheet();
     case "sync-disconnect":
@@ -794,6 +841,18 @@ async function installUpdate() {
     toast(`Falha ao atualizar: ${e}`, true);
     checkForUpdate();
   }
+}
+
+/* ---------------- liquid glass ---------------- */
+if (glass) {
+  // The slide and the action button show the outcome themselves: a rejection sends them back.
+  const settle = (work) => async () => {
+    if (!(await work())) throw new Error("not done");
+  };
+  glass.handlers.stop = settle(stopTimer);
+  glass.handlers["sync-connect"] = settle(connectSheet);
+  glass.onModalClose(() => (modalSubmit = null));
+  glass.mount(document);
 }
 
 /* ---------------- boot ---------------- */

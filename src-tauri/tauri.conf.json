@@ -4,7 +4,9 @@
   "version": "0.2.1",
   "identifier": "studio.victorferreira.worklog",
   "build": {
-    "frontendDist": "../ui"
+    "frontendDist": "../ui",
+    "beforeDevCommand": "npm run glass",
+    "beforeBuildCommand": "npm run glass"
   },
   "app": {
     "withGlobalTauri": true,

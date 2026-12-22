@@ -201,7 +201,7 @@ input, textarea, select { user-select: text; }
 }
 .sync-status:hover { background: rgba(127, 127, 127, 0.12); }
 .sync-status .dot { width: 7px; height: 7px; }
-.view { overflow-y: auto; padding: 0 4px var(--s-lg); outline: none; }
+.view { overflow: hidden auto; padding: 0 4px var(--s-lg); outline: none; }
 .view::-webkit-scrollbar { width: 8px; }
 .view::-webkit-scrollbar-thumb { background: rgba(127,127,127,.3); border-radius: 8px; }
 
@@ -272,8 +272,8 @@ h3 { font: 300 11px/1.3 var(--font); margin: 0; color: var(--text-2); text-trans
 .btn.danger-text { color: var(--danger); }
 .icon-btn { padding: 7px 11px; }
 
-label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); }
-label.field.full { grid-column: 1 / -1; }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); }
+.field.full { grid-column: 1 / -1; }
 input, select, textarea {
   font: 300 14px/1.3 var(--font); color: var(--text); letter-spacing: 0.012em;
   background: var(--field); border: 1px solid var(--field-edge); border-radius: var(--r-md);
@@ -285,9 +285,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 input.invalid { border-color: var(--danger); }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-sm) var(--s-md); }
 
-.segmented { display: inline-flex; padding: 3px; border-radius: var(--pill); background: rgba(127,127,127,.14); }
-.segmented button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: var(--pill); font-size: 13px; }
-.segmented button.on { background: var(--glass-fill-strong); box-shadow: inset 0 1px 0 var(--glass-shine), 0 1px 4px rgba(0,0,0,.12); font-weight: 600; }
+.segmented:not(:has(> .island-slot)) { display: inline-flex; padding: 3px; border-radius: var(--pill); background: rgba(127,127,127,.14); }
+.segmented > button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: var(--pill); font-size: 13px; }
+.segmented > button.on { background: var(--glass-fill-strong); box-shadow: inset 0 1px 0 var(--glass-shine), 0 1px 4px rgba(0,0,0,.12); font-weight: 600; }
 
 .chip {
   all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
@@ -380,3 +380,16 @@ input.invalid { border-color: var(--danger); }
 .theme-toggle:active { transform: rotate(180deg) scale(.92); }
 .theme-toggle:focus-visible { outline: 2px solid var(--accent); }
 .theme-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+/* ---------- liquid glass controls (glass/islands.tsx) ---------- */
+#nav { display: flex; flex-direction: column; gap: 2px; }
+#nav[data-island] > .island-slot { display: block; }
+.nav-item.glass-nav { position: relative; width: 100%; box-sizing: border-box; }
+.nav-item.glass-nav:active { transform: none; }
+/* The kit's focus ring is blue; the brand is monochrome. */
+[data-glass-host], [data-glass-host] * { --tw-ring-color: var(--accent) !important; }
+[data-island] .rounded-full:focus-visible { outline-color: var(--accent); }
+.modal-body { padding: var(--s-lg); max-height: calc(100dvh - 2rem); overflow-y: auto; color: var(--text); font-size: 14px; }
+[data-island="slide"] > .island-slot { width: min(340px, 60vw); }
+/* The reset at the top is unlayered, so it beats the kit's own utility. */
+[data-island] .box-content { box-sizing: content-box; }

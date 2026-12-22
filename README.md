@@ -30,6 +30,11 @@ cargo test --manifest-path src-tauri/Cargo.toml
 Stack: Tauri 2 (Rust) + HTML/CSS/JS sem framework em `ui/`. O vidro usa Mica/Acrylic (Windows 11)
 e NSVisualEffectView (macOS) atrás de painéis com `backdrop-filter`.
 
+As interações de vidro (lente da navegação, botões, seletor, "deslize para parar", avisos, janelas) vêm do
+[Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) (MIT, cópia sem alterações em `glass/kit/`).
+`glass/islands.tsx` troca os controles HTML marcados com `data-island` por componentes React; `npm run glass`
+gera `ui/glass.js` e `ui/glass.css` (roda sozinho no `dev` e no `build`). Se essa camada falhar, os controles HTML continuam funcionando.
+
 ## Atualizações automáticas
 
 O app procura atualização ao abrir e a cada 6h (GitHub Releases, `latest.json`) e mostra um botão
