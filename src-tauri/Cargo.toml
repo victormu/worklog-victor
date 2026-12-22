@@ -1,6 +1,6 @@
 [package]
 name = "worklog"
-version = "0.2.1"
+version = "0.3.0"
 description = "Worklog: time tracking and invoices for remote work"
 edition = "2021"
 
